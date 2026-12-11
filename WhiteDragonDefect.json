@@ -1,0 +1,12 @@
+{
+  "id": "WhiteDragonDefect",
+  "name": "GPT龙娘（故障机器人替换外观）",
+  "author": "Custom reference skin",
+  "description": "依照提供的三视图制作。替换故障机器人的战斗外观、角色选择动画、头像、商店与休息处外观，以及91张专属卡牌插画。只修改视觉表现。已适配 STS2 皮肤管理器 (Sts2SkinManager) 与皮肤切换器 (STS2-SkinChanger)。",
+  "version": "1.1.0",
+  "min_game_version": "0.111.0",
+  "has_pck": true,
+  "has_dll": true,
+  "dependencies": [],
+  "affects_gameplay": false
+}
