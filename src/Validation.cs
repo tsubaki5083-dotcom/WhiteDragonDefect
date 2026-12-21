@@ -12,7 +12,9 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Map;
+using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Acts;
 using MegaCrit.Sts2.Core.Models.Characters;
@@ -24,6 +26,7 @@ using MegaCrit.Sts2.Core.Nodes.RestSite;
 using MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect;
 using MegaCrit.Sts2.Core.Nodes.Screens.GameOverScreen;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
+using MegaCrit.Sts2.Core.Nodes.Screens.ModdingScreen;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
@@ -69,6 +72,14 @@ public static class Validation
 			return;
 		}
 		game.GetWindow().Size = new Vector2I(1280, 720);
+		if (OS.GetCmdlineArgs().Contains("--white-dragon-loc-test"))
+		{
+			await Pause(game, 0.3);
+			await ValidateLocalization(game, directory);
+			GD.Print("[WhiteDragonDefect] LOCALIZATION VALIDATION PASSED");
+			game.GetTree().Quit();
+			return;
+		}
 		if (OS.GetCmdlineArgs().Contains("--white-dragon-selection-only") || OS.GetCmdlineArgs().Contains("--white-dragon-selection-video"))
 		{
 			await Pause(game, 0.3);
@@ -375,6 +386,7 @@ public static class Validation
 	private static async Task Smoke(NGame game, string directory)
 	{
 		Defect defect = ModelDb.Character<Defect>();
+		await ValidateLocalization(game, directory);
 		await ValidateDynamicSelection(game, await PrepareSelectionScreen(game, directory), directory);
 		RunState run = await game.StartNewSingleplayerRun(defect, shouldSave: false, new ActModel[3]
 		{
@@ -1059,6 +1071,99 @@ public static class Validation
 			image2.Decompress();
 		}
 		return image2;
+	}
+
+	private static async Task ValidateLocalization(NGame game, string directory)
+	{
+		Mod selfMod = ModManager.Mods.FirstOrDefault((Mod m) =>
+			m?.manifest != null && string.Equals(m.manifest.id, Main.ModId, StringComparison.OrdinalIgnoreCase))
+			?? throw new Exception("WhiteDragonDefect mod entry not found in ModManager.Mods");
+
+		string originalLang = LocManager.Instance.Language;
+		var results = new List<object>();
+		string[] visualCheckLangs = new string[4] { "kor", "eng", "jpn", "zhs" };
+
+		try
+		{
+			foreach (string lang in ModLocalization.SupportedLanguages)
+			{
+				LocManager.Instance.SetLanguage(lang);
+				await game.ToSignal(game.GetTree(), SceneTree.SignalName.ProcessFrame);
+
+				LocalizedModInfo expected = ModLocalization.GetInfo(lang);
+				if (selfMod.manifest.name != expected.Name)
+				{
+					throw new Exception($"Manifest name mismatch for '{lang}': actual='{selfMod.manifest.name}' expected='{expected.Name}'");
+				}
+				if (selfMod.manifest.description != expected.Description)
+				{
+					throw new Exception($"Manifest description mismatch for '{lang}'");
+				}
+
+				string? uiTitle = null;
+				string? uiDesc = null;
+				if (visualCheckLangs.Contains(lang))
+				{
+					CanvasLayer locLayer = new CanvasLayer { Layer = 128 };
+					game.AddChild(locLayer, forceReadableName: false, Node.InternalMode.Disabled);
+					NModdingScreen screen = NModdingScreen.Create();
+					locLayer.AddChild(screen, forceReadableName: false, Node.InternalMode.Disabled);
+					screen.OnSubmenuOpened();
+					await Pause(game, 0.2);
+
+					NModMenuRow? row = Descendants(screen).OfType<NModMenuRow>()
+						.FirstOrDefault((NModMenuRow r) => r.Mod?.manifest?.id == Main.ModId);
+					if (row == null)
+					{
+						throw new Exception($"NModMenuRow for WhiteDragonDefect missing in language '{lang}'");
+					}
+
+					screen.OnRowSelected(row);
+					await Pause(game, 0.25);
+
+					NModInfoContainer? info = Descendants(screen).OfType<NModInfoContainer>().FirstOrDefault();
+					RichTextLabel? titleLabel = info?.GetNodeOrNull<RichTextLabel>("ModTitle");
+					RichTextLabel? descLabel = info?.GetNodeOrNull<RichTextLabel>("ModDescription");
+					uiTitle = titleLabel?.Text;
+					uiDesc = descLabel?.Text;
+
+					if (string.IsNullOrEmpty(uiTitle) || !uiTitle.Contains(expected.Name, StringComparison.Ordinal))
+					{
+						throw new Exception($"ModTitle UI mismatch for '{lang}': actual='{uiTitle}' expected='{expected.Name}'");
+					}
+					if (string.IsNullOrEmpty(uiDesc) || !uiDesc.Contains(expected.Description, StringComparison.Ordinal))
+					{
+						throw new Exception($"ModDescription UI mismatch for '{lang}': actual='{uiDesc}'");
+					}
+
+					await Capture(game, Path.Combine(directory, $"loc_modscreen_{lang}.png"));
+					locLayer.QueueFree();
+					await game.ToSignal(game.GetTree(), SceneTree.SignalName.ProcessFrame);
+				}
+
+				results.Add(new
+				{
+					language = lang,
+					manifestName = selfMod.manifest.name,
+					uiVerified = visualCheckLangs.Contains(lang),
+					uiTitle
+				});
+			}
+
+			File.WriteAllText(Path.Combine(directory, "localization_report.json"), JsonSerializer.Serialize(new
+			{
+				result = "passed",
+				totalLanguages = results.Count,
+				languages = results
+			}, new JsonSerializerOptions { WriteIndented = true }));
+
+			GD.Print($"[WhiteDragonDefect] LOCALIZATION PASSED ({results.Count} languages verified, 4 UI captures).");
+		}
+		finally
+		{
+			LocManager.Instance.SetLanguage(originalLang);
+			await game.ToSignal(game.GetTree(), SceneTree.SignalName.ProcessFrame);
+		}
 	}
 
 	private static async Task Capture(Node node, string path)

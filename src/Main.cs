@@ -221,7 +221,8 @@ public static class Main
 		}
 
 		new Harmony(ModId).PatchAll(typeof(Main).Assembly);
-		GD.Print($"[WhiteDragonDefect] Loaded skin and {CardNames.Count} card illustrations; visual-only (SkinManager & SkinChanger compatible).");
+		ModLocalization.Initialize();
+		GD.Print($"[WhiteDragonDefect] Loaded skin and {CardNames.Count} card illustrations; visual-only (SkinManager & SkinChanger compatible, {ModLocalization.SupportedLanguages.Length} languages).");
 	}
 
 	public static Texture2D Texture(string relative)
