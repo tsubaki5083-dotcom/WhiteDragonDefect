@@ -1,9 +1,9 @@
 {
   "id": "WhiteDragonDefect",
-  "name": "GPT龙娘（故障机器人替换外观）",
+  "name": "GPT龙娘 / GPT Dragon Girl (Defect Skin)",
   "author": "Custom reference skin",
-  "description": "依照提供的三视图制作。替换故障机器人的战斗外观、角色选择动画、头像、商店与休息处外观，以及91张专属卡牌插画。只修改视觉表现。已适配 STS2 皮肤管理器 (Sts2SkinManager) 与皮肤切换器 (STS2-SkinChanger)。",
-  "version": "1.1.0",
+  "description": "Visual-only replacement skin for The Defect featuring the white-and-purple dragon girl, animated moonlit selection background, custom combat/rest/shop/death animations, and 91 card portraits. Compatible with Sts2SkinManager & STS2-SkinChanger. Supports all 16 official languages.\n白紫色龙娘故障机器人纯视觉外观替换 MOD，含月夜动态选角背景、全场景动作与 91 张专属卡牌插画，已适配双皮肤管理器并支持全部 16 种官方语言。",
+  "version": "1.1.1",
   "min_game_version": "0.111.0",
   "has_pck": true,
   "has_dll": true,
